@@ -24,4 +24,82 @@ public class AppointmentsController : ControllerBase
         var appointments = await _appointmentService.GetAppointmentsAsync(status, patientLastName);
         return Ok(appointments);
     }
+    
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetAppointment(int id)
+    {
+        var appointment = await _appointmentService.GetAppointmentAsync(id);
+        
+        if (appointment == null)
+        {
+            return NotFound(new ErrorResponseDto { Message = $"Wizyta o ID {id} nie istnieje." });
+        }
+
+        return Ok(appointment);
+    }
+    
+    [HttpPost]
+    public async Task<IActionResult> CreateAppointment([FromBody] CreateAppointmentRequestDto request)
+    {
+        try
+        {
+            var newId = await _appointmentService.CreateAppointmentAsync(request);
+            
+            return CreatedAtAction(nameof(GetAppointment), new { id = newId }, null);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            if (ex.Message.Contains("terminie")) 
+                return Conflict(new ErrorResponseDto { Message = ex.Message });
+            
+            return BadRequest(new ErrorResponseDto { Message = ex.Message });
+        }
+    }
+    
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateAppointment(int id, [FromBody] UpdateAppointmentRequestDto request)
+    {
+        try
+        {
+            var updatedAppointment = await _appointmentService.UpdateAppointmentAsync(id, request);
+            return Ok(updatedAppointment);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (ArgumentException ex) 
+        {
+            return BadRequest(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (InvalidOperationException ex) 
+        {
+            if (ex.Message.Contains("terminie"))
+                return Conflict(new ErrorResponseDto { Message = ex.Message });
+
+            return BadRequest(new ErrorResponseDto { Message = ex.Message });
+        }
+    }
+    
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteAppointment(int id)
+    {
+        try
+        {
+            await _appointmentService.DeleteAppointmentAsync(id);
+            return NoContent();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new ErrorResponseDto { Message = ex.Message });
+        }
+    }
 }
