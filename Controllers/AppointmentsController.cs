@@ -17,6 +17,7 @@ public class AppointmentsController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType(typeof(IEnumerable<AppointmentListDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAppointments(
         [FromQuery] [RegularExpression("^(Scheduled|Completed|Cancelled)$", ErrorMessage = "Nieprawidłowy status.")] string? status,
         [FromQuery] string? patientLastName)
@@ -26,6 +27,8 @@ public class AppointmentsController : ControllerBase
     }
     
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(AppointmentDetailsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAppointment(int id)
     {
         var appointment = await _appointmentService.GetAppointmentAsync(id);
@@ -39,6 +42,10 @@ public class AppointmentsController : ControllerBase
     }
     
     [HttpPost]
+    [ProducesResponseType(typeof(AppointmentDetailsDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateAppointment([FromBody] CreateAppointmentRequestDto request)
     {
         try
@@ -65,6 +72,10 @@ public class AppointmentsController : ControllerBase
     }
     
     [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(AppointmentDetailsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateAppointment(int id, [FromBody] UpdateAppointmentRequestDto request)
     {
         try
@@ -90,6 +101,9 @@ public class AppointmentsController : ControllerBase
     }
     
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteAppointment(int id)
     {
         try
@@ -100,6 +114,10 @@ public class AppointmentsController : ControllerBase
         catch (KeyNotFoundException ex)
         {
             return NotFound(new ErrorResponseDto { Message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new ErrorResponseDto { Message = ex.Message });
         }
     }
 }

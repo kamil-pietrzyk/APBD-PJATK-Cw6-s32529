@@ -1,6 +1,106 @@
-@APBD_PJATK_Cw6_s32529_HostAddress = http://localhost:5056
+@HostAddress = http://localhost:5056
 
-GET {{APBD_PJATK_Cw6_s32529_HostAddress}}/weatherforecast/
+
+### 1. Pobierz wszystkie wizyty
+# Oczekiwany wynik: 200 OK (Lista wszystkich wizyt)
+GET {{HostAddress}}/api/appointments
 Accept: application/json
 
-###
+### 2. Pobierz wizyty wybranego lekarza przez query string
+# Oczekiwany wynik: 200 OK (Lista wizyt nie tylko dla lekarza o ID 1, ale dla wszystkich lekarzy - KONFLIKT LOGICZNY TESTU Z POLECENIEM)
+GET {{HostAddress}}/api/appointments?idDoctor=1
+Accept: application/json
+
+### 3. Pobierz jedną istniejącą wizytę
+# Oczekiwany wynik: 200 OK (Pojedynczy, duży obiekt JSON ze szczegółami)
+GET {{HostAddress}}/api/appointments/1
+Accept: application/json
+
+### 4. Sprawdź 404 Not Found dla nieistniejącej wizyty
+# Oczekiwany wynik: 404 Not Found
+GET {{HostAddress}}/api/appointments/9999
+Accept: application/json
+
+### 5. Dodaj poprawną wizytę
+# Oczekiwany wynik: 201 Created (Baza wygeneruje nowe ID)
+POST {{HostAddress}}/api/appointments
+Content-Type: application/json
+
+{
+  "idPatient": 2,
+  "idDoctor": 2,
+  "appointmentDate": "2026-10-15T12:00:00Z",
+  "reason": "Testowa poprawna wizyta"
+}
+
+### 6. Spróbuj dodać wizytę w przeszłości i sprawdź 400 Bad Request
+# Oczekiwany wynik: 400 Bad Request ("Data wizyty nie może być z przeszłości.")
+POST {{HostAddress}}/api/appointments
+Content-Type: application/json
+
+{
+  "idPatient": 1,
+  "idDoctor": 1,
+  "appointmentDate": "2020-01-01T10:00:00Z",
+  "reason": "Wizyta z przeszłości"
+}
+
+### 7. Spróbuj dodać dwie wizyty tego samego lekarza w tym samym terminie i sprawdź 409 Conflict
+# Najpierw dodajemy pierwszą:
+POST {{HostAddress}}/api/appointments
+Content-Type: application/json
+
+{
+  "idPatient": 1,
+  "idDoctor": 3,
+  "appointmentDate": "2026-11-20T14:00:00Z",
+  "reason": "Pierwsza rezerwacja"
+}
+
+### 7. (Ciąg dalszy) Próba wywołania konfliktu
+# Oczekiwany wynik: 409 Conflict ("Lekarz ma już zaplanowaną wizytę...")
+POST {{HostAddress}}/api/appointments
+Content-Type: application/json
+
+{
+  "idPatient": 2,
+  "idDoctor": 3,
+  "appointmentDate": "2026-11-20T14:00:00Z",
+  "reason": "Druga rezerwacja na ten sam czas"
+}
+
+### 8. Zaktualizuj wizytę
+# Oczekiwany wynik: 200 OK (Zaktualizowane szczegóły)
+PUT {{HostAddress}}/api/appointments/1
+Content-Type: application/json
+
+{
+  "idPatient": 1,
+  "idDoctor": 1,
+  "appointmentDate": "2026-12-01T09:00:00Z",
+  "status": "Scheduled",
+  "reason": "Zaktualizowany powód",
+  "internalNotes": "Notatka po aktualizacji"
+}
+
+### 9. Usuń wizytę o statusie Scheduled
+# Oczekiwany wynik: 204 No Content
+DELETE {{HostAddress}}/api/appointments/1
+
+### 10. Spróbuj usunąć wizytę o statusie Completed i sprawdź 409 Conflict
+# Najpierw zmieniamy status jakiejś wizyty (np. ID 2) na Completed:
+PUT {{HostAddress}}/api/appointments/2
+Content-Type: application/json
+
+{
+  "idPatient": 2,
+  "idDoctor": 2,
+  "appointmentDate": "2026-10-15T12:00:00Z",
+  "status": "Completed",
+  "reason": "Zakończona",
+  "internalNotes": ""
+}
+
+### 10. (Ciąg dalszy) Próba usunięcia
+# Oczekiwany wynik: 409 Conflict ("Nie można usunąć zakończonej wizyty.")
+DELETE {{HostAddress}}/api/appointments/2

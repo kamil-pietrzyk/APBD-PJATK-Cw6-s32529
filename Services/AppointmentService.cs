@@ -271,14 +271,22 @@ public class AppointmentService : IAppointmentService
     public async Task DeleteAppointmentAsync(int idAppointment)
     {
         await using var connection = await GetOpenConnectionAsync();
+        
+        var checkQuery = "SELECT Status FROM dbo.Appointments WHERE IdAppointment = @Id";
+        await using var checkCmd = new SqlCommand(checkQuery, connection);
+        checkCmd.Parameters.AddWithValue("@Id", idAppointment);
+    
+        var status = (string?)await checkCmd.ExecuteScalarAsync();
+        if (status == null) throw new KeyNotFoundException($"Wizyta o ID {idAppointment} nie istnieje.");
+        if (status == "Completed") throw new InvalidOperationException("Nie można usunąć zakończonej wizyty.");
 
         var query = "DELETE FROM dbo.Appointments WHERE IdAppointment = @IdAppointment";
         await using var command = new SqlCommand(query, connection);
         command.Parameters.AddWithValue("@IdAppointment", idAppointment);
 
         // Wykonujemy zapytanie i od razu sprawdzamy, ile wierszy usunęło
-        int rowsAffected = await command.ExecuteNonQueryAsync();
-
+        var rowsAffected = await command.ExecuteNonQueryAsync();
+        
         if (rowsAffected == 0)
         {
             throw new KeyNotFoundException($"Wizyta o ID {idAppointment} nie istnieje, więc nie można jej usunąć.");
